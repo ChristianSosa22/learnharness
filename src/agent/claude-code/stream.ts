@@ -24,7 +24,7 @@ import { getCurrentTools } from "@earendil-works/pi-ai/utils/transcript";
 import type { AnthropicEffort } from "@earendil-works/pi-ai/api/anthropic-messages";
 import { parseStreamingJson, parseToolCallArguments } from "@earendil-works/pi-ai/utils/json-parse";
 
-import { externalCliEnv } from "../../core/auth-env.ts";
+import { claudeAccountEnv } from "./account.ts";
 import { SEND_TO_USER_TOOL, type LhMessage } from "../../core/native-messages.ts";
 import { offerWorkerContinuation } from "../worker-request-admission.ts";
 import { ClaudeLaunchError, createClaudeLauncher } from "./launch.ts";
@@ -789,12 +789,10 @@ function continueLiveProcess(turn: ClaudeTurn, owner: symbol, sessionId: string 
 }
 
 function toClaudeEnv(): NodeJS.ProcessEnv {
-	// Preserve native CLI auth/routing, including launch-environment credentials.
-	// Claude Code chooses the account and billing method, not LearnHarness.
 	// Loading user settings also loads ~/.claude/CLAUDE.md and memory files;
 	// the tutor's system prompt must not inherit them.
 	return {
-		...externalCliEnv(),
+		...claudeAccountEnv(),
 		MCP_TOOL_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
 		CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: String(MCP_TOOL_TIMEOUT_MS),
 		CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1",

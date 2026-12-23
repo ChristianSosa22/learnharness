@@ -14,7 +14,7 @@ const mainFile = fileURLToPath(new URL("../electron/main.cjs", import.meta.url))
 const mainSource = readFileSync(mainFile, "utf8");
 const mainRequire = createRequire(mainFile);
 
-function fixture({ packaged = true, updaterMissing = false, platform = "darwin", home = "/fixture/home" } = {}) {
+function fixture({ packaged = true, localBuild = false, updaterMissing = false, platform = "darwin", home = "/fixture/home" } = {}) {
 	let settings: string | Error = JSON.stringify({ version: 1, general: { autoUpdate: true } });
 	const settingsReads: string[] = [];
 	const order: string[] = [];
@@ -93,6 +93,7 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 			// The actual dev readiness helper is tested separately; keep this
 			// updater shell fixture entirely offline and already ready.
 			if (id === "./dev-server-readiness.cjs") return { waitForDevServer: async () => {} };
+			if (id === "../package.json") return { localBuild };
 			if (id === "electron-updater") {
 				if (updaterMissing) throw new Error("missing updater");
 				return { autoUpdater: updater };
@@ -127,6 +128,14 @@ function fixture({ packaged = true, updaterMissing = false, platform = "darwin",
 }
 
 describe("automatic-update preference gate", () => {
+	it("a local build never contacts the release feed, even on a manual check", async () => {
+		const f = fixture({ localBuild: true });
+		f.run("setupAutoUpdater()");
+		await f.check(true);
+		assert.equal(f.updater.checks, 0);
+		assert.equal(f.state().status, "disabled");
+	});
+
 	it("explicit OFF skips automatic checks, but manual checks still run without reading the preference", async () => {
 		const f = fixture();
 		f.setSettings({ general: { autoUpdate: false } });

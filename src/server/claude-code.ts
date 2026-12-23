@@ -1,12 +1,16 @@
-import { inspectClaudeInstallation } from "../agent/claude-code/installation.ts";
+import { inspectClaudeAccount } from "../agent/claude-code/account.ts";
+import { resolveClaudeInstallation } from "../agent/claude-code/installation.ts";
+import type { ClaudeCodeStatus } from "../core/contracts/claude-code.ts";
 import { initAuthEnv } from "./keys.ts";
 import { subscriptionRequestOrigin } from "./web-subscription-http.ts";
 import { claudeCodeEnabled } from "./claude-code-config.ts";
 
 /** The Settings status seam: initialize provenance before any child env is copied. */
-export async function claudeCodeInstallationStatus() {
+export async function claudeCodeInstallationStatus(): Promise<ClaudeCodeStatus> {
 	initAuthEnv();
-	return inspectClaudeInstallation();
+	const { binary, status } = await resolveClaudeInstallation();
+	if (!binary || status.state !== "meets-minimum") return status;
+	return { ...status, account: await inspectClaudeAccount(binary) };
 }
 
 /** Same-origin browser intent, not user authentication. No CORS grants.

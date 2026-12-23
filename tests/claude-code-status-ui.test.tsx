@@ -5,7 +5,7 @@ import { afterEach, test } from "node:test";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseHTML } from "linkedom";
-import { ClaudeCodeInstallationStatus, claudeCodeStatusLabel } from "../components/settings/claude-code-status.tsx";
+import { ClaudeCodeInstallationStatus, claudeAccountLabel, claudeCodeStatusLabel } from "../components/settings/claude-code-status.tsx";
 import { ConnectionRow } from "../components/settings/connection-controls.tsx";
 import { useModelCatalog } from "../components/model-catalog.ts";
 import type { ClaudeCodeStatus } from "../src/core/contracts/claude-code.ts";
@@ -69,7 +69,7 @@ test("off by default; enabling persists before probing and reveals the version/a
 	assert.notEqual(toggle().parentElement, button().parentElement);
 	assert.equal(document.querySelector('[role="status"]')?.parentElement, button().parentElement);
 	assert.match(document.body.textContent ?? "", /no background process required/);
-	assert.match(document.body.textContent ?? "", /not authentication, model access, or quota/);
+	assert.match(document.body.textContent ?? "", /not model access or quota/);
 	assert.match(document.body.textContent ?? "", /Claude Code controls billing/);
 	assert.match(document.body.textContent ?? "", /Independently verify factual AI claims; they may be inaccurate, incomplete, misleading or outdated\./);
 	assert(document.querySelector("strong")?.textContent?.includes("Install and authenticate"));
@@ -101,6 +101,15 @@ test("enabled mount checks once; outlined Check again refreshes without probing 
 	await mount(); assert.equal(label(), "Not found");
 	await act(async () => button().click()); assert.equal(label(), supportedLabel);
 	assert.equal(calls.filter((call) => call === "GET /api/claude-code").length, 2);
+});
+
+test("shows the account the CLI is signed in to", async () => {
+	const account = { signedIn: true, method: "claude.ai", email: "learner@example.com", plan: "pro" };
+	fixture(async () => Response.json({ ...status("meets-minimum", "2.1.310"), account }));
+	await mount();
+	assert.equal(document.querySelector('[data-testid="claude-code-account"]')?.textContent, "Signed in as learner@example.com · Pro plan");
+	assert.match(claudeAccountLabel({ ...account, signedIn: false }), /Not signed in/);
+	assert.match(claudeAccountLabel({ ...account, method: "api_key" }), /not using a Claude account/);
 });
 
 test("failed opt-in save stays collapsed/off and never probes", async () => {

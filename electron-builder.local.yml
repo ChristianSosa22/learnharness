@@ -1,0 +1,4 @@
+# The official update feed would replace a local build with a release that lacks its changes.
+extends: electron-builder.yml
+extraMetadata:
+  localBuild: true

@@ -1058,7 +1058,7 @@ test("MCP timeout headroom overrides inherited shorter timeouts", async (t) => {
 	for (const name of names) assert.equal(call.env[name], "1800000");
 });
 
-test("preserves existing CLI environment authentication without a subscription guarantee", async (t) => {
+test("launch-environment API credentials never replace the signed-in Claude account", async (t) => {
 	const saved = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN: process.env.ANTHROPIC_AUTH_TOKEN };
 	t.after(() => {
 		for (const [name, value] of Object.entries(saved)) {
@@ -1073,14 +1073,14 @@ test("preserves existing CLI environment authentication without a subscription g
 	const { calls } = await runScenario(t, readFixtureLines("text.jsonl"));
 	const call = getOnlyCall(calls);
 
-	assert.equal(call.env.ANTHROPIC_API_KEY, "sk-ant-test");
-	assert.equal(call.env.ANTHROPIC_AUTH_TOKEN, "token-test");
-	assert.equal(call.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "1", "instruction isolation does not strip native credentials");
+	assert.equal(call.env.ANTHROPIC_API_KEY, undefined);
+	assert.equal(call.env.ANTHROPIC_AUTH_TOKEN, undefined);
+	assert.equal(call.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "1");
 	assert.equal(getFlagValue(call.args, "--setting-sources"), "user");
 });
 
 test("Fable selection reaches the fake CLI unchanged without desktop API authority", async (t) => {
-	const names = ["LH_DESKTOP_API_SECRET", "LH_DESKTOP_SERVER", "ANTHROPIC_AUTH_TOKEN"] as const;
+	const names = ["LH_DESKTOP_API_SECRET", "LH_DESKTOP_SERVER", "CLAUDE_CODE_OAUTH_TOKEN"] as const;
 	const saved = names.map((name) => [name, process.env[name]] as const);
 	t.after(() => {
 		for (const [name, value] of saved) {
@@ -1089,7 +1089,7 @@ test("Fable selection reaches the fake CLI unchanged without desktop API authori
 	});
 	process.env.LH_DESKTOP_API_SECRET = "d".repeat(64);
 	process.env.LH_DESKTOP_SERVER = "1";
-	process.env.ANTHROPIC_AUTH_TOKEN = "synthetic-native-cli-token";
+	process.env.CLAUDE_CODE_OAUTH_TOKEN = "synthetic-native-cli-token";
 	const model = CLAUDE_CODE_MODELS.find((entry) => entry.id === "fable");
 	assert.ok(model);
 	const { runClaude, calls } = createFakeRun(t, readFixtureLines("text.jsonl"));
@@ -1100,7 +1100,7 @@ test("Fable selection reaches the fake CLI unchanged without desktop API authori
 	assert.equal(getFlagValue(call.args, "--effort"), "low");
 	assert.equal(call.env.LH_DESKTOP_API_SECRET, undefined);
 	assert.equal(call.env.LH_DESKTOP_SERVER, undefined);
-	assert.equal(call.env.ANTHROPIC_AUTH_TOKEN, "synthetic-native-cli-token", "native authentication is retained");
+	assert.equal(call.env.CLAUDE_CODE_OAUTH_TOKEN, "synthetic-native-cli-token", "native authentication is retained");
 	assert.equal(process.env.LH_DESKTOP_API_SECRET, "d".repeat(64), "the parent keeps its own capability");
 	assert.equal(process.env.LH_DESKTOP_SERVER, "1");
 	const done = events.find((event) => event.type === "done");
@@ -1688,7 +1688,7 @@ for (const change of ["model", "effort", "system prompt", "tool schema", "tool d
 		const stream = createClaudeCodeStreamFunction((args, options) => (waiting.calls.length === 0 ? waiting : fresh).runClaude(args, options));
 		const message = await runTurn(stream, [HI]);
 		if (change === "authentication environment" || change === "routing environment") {
-			const name = change === "authentication environment" ? "ANTHROPIC_AUTH_TOKEN" : "ANTHROPIC_BASE_URL";
+			const name = change === "authentication environment" ? "CLAUDE_CODE_OAUTH_TOKEN" : "HTTPS_PROXY";
 			const saved = process.env[name];
 			t.after(() => { if (saved === undefined) delete process.env[name]; else process.env[name] = saved; });
 			process.env[name] = change === "authentication environment" ? "changed-cli-auth" : "http://127.0.0.1:1/changed-routing";
@@ -1707,8 +1707,8 @@ for (const change of ["model", "effort", "system prompt", "tool schema", "tool d
 		assert.equal(getLastEvent(events).type, "done");
 		const freshCall = getOnlyCall(fresh.calls);
 		assert.equal(freshCall.env.CLAUDE_CODE_DISABLE_CLAUDE_MDS, "1");
-		if (change === "authentication environment") assert.equal(freshCall.env.ANTHROPIC_AUTH_TOKEN, "changed-cli-auth");
-		if (change === "routing environment") assert.equal(freshCall.env.ANTHROPIC_BASE_URL, "http://127.0.0.1:1/changed-routing");
+		if (change === "authentication environment") assert.equal(freshCall.env.CLAUDE_CODE_OAUTH_TOKEN, "changed-cli-auth");
+		if (change === "routing environment") assert.equal(freshCall.env.HTTPS_PROXY, "http://127.0.0.1:1/changed-routing");
 		await assertCleanedUp(getOnlyCall(waiting.calls));
 		await assertCleanedUp(freshCall);
 	});

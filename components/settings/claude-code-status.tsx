@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CLAUDE_CODE_MINIMUM_VERSION, CLAUDE_CODE_MODEL_ALIASES, type ClaudeCodeStatus, type UserSettings } from "@/src/core";
+import { CLAUDE_ACCOUNT_METHOD, CLAUDE_CODE_MINIMUM_VERSION, CLAUDE_CODE_MODEL_ALIASES, type ClaudeCodeAccount, type ClaudeCodeStatus, type UserSettings } from "@/src/core";
 import { notifySettingsSaved, useSettingsSaved } from "@/components/settings-signal";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "./controls";
@@ -12,6 +12,13 @@ export function claudeCodeStatusLabel(status: ClaudeCodeStatus | null): string {
 		case "update-required": return `Version ${status.version} · update required`;
 		default: return "Version could not be checked";
 	}
+}
+
+export function claudeAccountLabel(account: ClaudeCodeAccount): string {
+	if (!account.signedIn) return "Not signed in. Run `claude auth login` in a terminal, then Check again.";
+	if (account.method !== CLAUDE_ACCOUNT_METHOD) return "Claude Code is not using a Claude account. Run `claude auth login` in a terminal, then Check again.";
+	const plan = account.plan ? ` · ${account.plan[0]!.toUpperCase()}${account.plan.slice(1)} plan` : "";
+	return `Signed in as ${account.email ?? "Claude account"}${plan}`;
 }
 
 export function ClaudeCodeInstallationStatus() {
@@ -109,8 +116,9 @@ export function ClaudeCodeInstallationStatus() {
 				<span role="status" className="text-xs text-muted-foreground">{busy ? "Checking…" : claudeCodeStatusLabel(status)}</span>
 				<Button type="button" size="xs" variant="outline" className="cursor-pointer disabled:cursor-not-allowed" disabled={busy} onClick={() => void refresh()} data-testid="claude-code-check-again">Check again</Button>
 			</div>
+			{!busy && status?.account && <p className="text-xs text-foreground" data-testid="claude-code-account">{claudeAccountLabel(status.account)}</p>}
 			<p className="text-xs leading-relaxed text-muted-foreground"><strong className="font-medium">Install and authenticate Claude Code in your terminal, then select a model in Models.</strong> LearnHarness starts it on demand; no background process required.</p>
-			<p className="text-xs leading-relaxed text-muted-foreground">Checks version only—not authentication, model access, or quota. Claude Code controls billing. Requires v{CLAUDE_CODE_MINIMUM_VERSION}+. <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">Setup ↗</a></p>
+			<p className="text-xs leading-relaxed text-muted-foreground">Checks version and sign-in—not model access or quota. Claude Code controls billing. Requires v{CLAUDE_CODE_MINIMUM_VERSION}+. <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">Setup ↗</a></p>
 			<p className="text-xs leading-relaxed text-muted-foreground">Independently verify factual AI claims; they may be inaccurate, incomplete, misleading or outdated.</p>
 		</>}
 	</div>;
